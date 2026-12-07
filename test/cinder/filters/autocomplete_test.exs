@@ -116,6 +116,22 @@ defmodule Cinder.Filters.AutocompleteTest do
     end
   end
 
+  describe "matching_options/3" do
+    test "trims the typed term before matching labels" do
+      filter_options = [options: [{"Widget", "1"}, {"Gadget", "2"}]]
+
+      assert Autocomplete.matching_options(filter_options, "  wid ", 10) ==
+               {[{"Widget", "1"}], false}
+    end
+
+    test "a whitespace-only term offers every option" do
+      filter_options = [options: [{"Widget", "1"}, {"Gadget", "2"}]]
+
+      assert Autocomplete.matching_options(filter_options, "   ", 10) ==
+               {[{"Widget", "1"}, {"Gadget", "2"}], false}
+    end
+  end
+
   describe "build_query/3" do
     defmodule TestResource do
       use Ash.Resource,

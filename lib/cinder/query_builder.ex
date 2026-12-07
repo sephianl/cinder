@@ -462,7 +462,7 @@ defmodule Cinder.QueryBuilder do
 
   ## Parameters
   - `query`: The Ash query to modify
-  - `search_term`: The search term to filter by (empty/nil terms are ignored)
+  - `search_term`: The search term to filter by (trimmed first; blank/nil terms are ignored)
   - `columns`: List of column definitions to find searchable fields
   - `custom_search_fn`: Optional table-level custom search function
 
@@ -487,12 +487,16 @@ defmodule Cinder.QueryBuilder do
   """
   def apply_search(query, search_term, columns, custom_search_fn \\ nil)
 
-  def apply_search(query, search_term, _columns, _custom_search_fn)
-      when search_term in [nil, ""] do
-    query
-  end
+  def apply_search(query, nil, _columns, _custom_search_fn), do: query
 
   def apply_search(query, search_term, columns, custom_search_fn) do
+    case String.trim(search_term) do
+      "" -> query
+      trimmed -> search(query, trimmed, columns, custom_search_fn)
+    end
+  end
+
+  defp search(query, search_term, columns, custom_search_fn) do
     searchable_columns = Enum.filter(columns, & &1.searchable)
 
     cond do

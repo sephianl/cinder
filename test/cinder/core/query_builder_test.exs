@@ -1545,6 +1545,22 @@ defmodule Cinder.QueryBuilderTest do
       assert result == query
     end
 
+    test "returns original query when search_term is only whitespace" do
+      query = Ash.Query.for_read(SearchTestResource, :read)
+      columns = [%{field: "title", searchable: true}]
+
+      result = QueryBuilder.apply_search(query, "  \t ", columns, nil)
+      assert result == query
+    end
+
+    test "trims the search_term before searching" do
+      query = Ash.Query.for_read(SearchTestResource, :read)
+      columns = [%{field: "title", searchable: true}]
+
+      assert QueryBuilder.apply_search(query, "  widget ", columns, nil).filter ==
+               QueryBuilder.apply_search(query, "widget", columns, nil).filter
+    end
+
     test "returns original query when no searchable columns exist" do
       query = Ash.Query.for_read(SearchTestResource, :read)
       columns = [%{field: "title", searchable: false}]
@@ -1631,7 +1647,7 @@ defmodule Cinder.QueryBuilderTest do
         Ash.Query.filter(query, title == "custom_search_applied")
       end
 
-      result = QueryBuilder.apply_search(query, "widget", columns, custom_search_fn)
+      result = QueryBuilder.apply_search(query, " widget  ", columns, custom_search_fn)
 
       # Should have applied custom search function
       assert result != query

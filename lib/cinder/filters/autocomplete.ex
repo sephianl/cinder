@@ -234,6 +234,7 @@ defmodule Cinder.Filters.Autocomplete do
   """
   def matching_options(filter_options, term, max_results) do
     options = get_option(filter_options, :options, [])
+    term = String.trim(term)
 
     matches =
       if search_mode?(filter_options) or term == "",
@@ -258,7 +259,9 @@ defmodule Cinder.Filters.Autocomplete do
     for %{filter_type: :autocomplete, filterable: true} = column <- columns,
         search_mode?(column.filter_options),
         into: %{} do
-      term = Map.get(raw_filter_params, "#{column.field}_autocomplete_search", "")
+      term =
+        raw_filter_params |> Map.get("#{column.field}_autocomplete_search", "") |> String.trim()
+
       key = {term, chosen_value(filters, column.field)}
 
       case Map.get(previous, column.field) do
