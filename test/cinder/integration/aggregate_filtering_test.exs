@@ -48,6 +48,8 @@ defmodule Cinder.AggregateFilteringTest do
 
     aggregates do
       count(:track_count, :tracks)
+      first(:first_track_title, :tracks, :title)
+      max(:last_track_title, :tracks, :title)
     end
 
     actions do
@@ -68,6 +70,15 @@ defmodule Cinder.AggregateFilteringTest do
       # Aggregate count fields should be detected as numeric, not text
       assert parsed_column.filter_type in [:number_range, :integer],
              "Expected numeric filter type for aggregate count field, got #{parsed_column.filter_type}"
+    end
+
+    test "an aggregate over a text field filters as text, not as a number range" do
+      for field <- ["first_track_title", "last_track_title"] do
+        parsed_column = Cinder.Column.parse_column(%{field: field, filterable: true}, TestAlbum)
+
+        assert parsed_column.filter_type == :text,
+               "Expected a text filter for #{field}, got #{parsed_column.filter_type}"
+      end
     end
 
     test "text field detection works correctly" do

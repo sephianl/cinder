@@ -810,16 +810,9 @@ defmodule Cinder.FilterManager do
         aggregate = Enum.find(aggregates, &(&1.name == key_atom))
 
         if aggregate do
-          # Convert aggregate to attribute-like structure for type inference
-          # Count aggregates should be treated as integers
-          case aggregate.kind do
-            :count -> %{name: key_atom, type: :integer}
-            :sum -> %{name: key_atom, type: aggregate.type || :integer}
-            :avg -> %{name: key_atom, type: :decimal}
-            :max -> %{name: key_atom, type: aggregate.type || :integer}
-            :min -> %{name: key_atom, type: aggregate.type || :integer}
-            _ -> %{name: key_atom, type: :integer}
-          end
+          # Ash resolves an aggregate's type from its kind and the field it reads, so a
+          # `first` or `max` over a string field filters as text rather than a number range.
+          %{name: key_atom, type: aggregate_type(resource, aggregate)}
         else
           # Check calculations as well
           calculations = Ash.Resource.Info.calculations(resource)
@@ -835,6 +828,13 @@ defmodule Cinder.FilterManager do
       end
     else
       nil
+    end
+  end
+
+  defp aggregate_type(resource, aggregate) do
+    case Ash.Resource.Info.aggregate_type(resource, aggregate) do
+      {:ok, type} -> type
+      _unresolved -> :integer
     end
   end
 
