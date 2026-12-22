@@ -463,12 +463,12 @@ defmodule Cinder.LiveComponent do
 
   @impl true
   def handle_event("apply_filter_preferences", payload, socket) do
-    {:noreply, hydrate_filter_prefs(socket, payload)}
+    {:noreply, unless_snapshot(socket, &hydrate_filter_prefs(&1, payload))}
   end
 
   @impl true
   def handle_event("hydrate_table_state", payload, socket) do
-    {:noreply, hydrate_table_state(socket, payload)}
+    {:noreply, unless_snapshot(socket, &hydrate_table_state(&1, payload))}
   end
 
   @impl true
@@ -518,7 +518,7 @@ defmodule Cinder.LiveComponent do
 
   @impl true
   def handle_event("apply_column_preferences", payload, socket) do
-    {:noreply, hydrate_column_prefs(socket, payload)}
+    {:noreply, unless_snapshot(socket, &hydrate_column_prefs(&1, payload))}
   end
 
   @impl true
@@ -1391,7 +1391,7 @@ defmodule Cinder.LiveComponent do
 
     socket
     |> assign(:persist_state?, persist?)
-    |> assign_new(:table_state_hydrated?, fn -> not persist? end)
+    |> assign_new(:table_state_hydrated?, fn -> not persist? or Cinder.Snapshot.on?() end)
   end
 
   defp assign_column_prefs_defaults(socket, assigns) do
@@ -1406,7 +1406,7 @@ defmodule Cinder.LiveComponent do
       Cinder.ColumnPreferences.from_columns(assigns[:col] || [])
     end)
     |> assign_new(:column_prefs_drawer_open?, fn -> false end)
-    |> assign_new(:column_prefs_hydrated?, fn -> not prefs_on? end)
+    |> assign_new(:column_prefs_hydrated?, fn -> not prefs_on? or Cinder.Snapshot.on?() end)
     |> assign_new(:prefs_hydrate_scheduled?, fn -> false end)
     |> assign_filter_prefs_defaults(assigns)
   end
@@ -1414,8 +1414,8 @@ defmodule Cinder.LiveComponent do
   # Filter preferences need no opt-in: `assign_column_definitions/1` decides
   # whether the row earns an editor, so the only thing to seed here is the state
   # it edits — filters declared `filter_default_visible: false` start hidden.
-  # `filter_prefs_hydrated?` starts false and is resolved there too: a row with
-  # no editor has nothing to hydrate and is never gated.
+  # `filter_prefs_hydrated?` starts false, outside a snapshot, and is resolved
+  # there too: a row with no editor has nothing to hydrate and is never gated.
   defp assign_filter_prefs_defaults(socket, assigns) do
     declared =
       Enum.filter(
@@ -1426,7 +1426,13 @@ defmodule Cinder.LiveComponent do
     socket
     |> assign_new(:filter_preferences, fn -> Cinder.FilterPreferences.from_columns(declared) end)
     |> assign_new(:filter_prefs_drawer_open?, fn -> false end)
-    |> assign_new(:filter_prefs_hydrated?, fn -> false end)
+    |> assign_new(:filter_prefs_hydrated?, fn -> Cinder.Snapshot.on?() end)
+  end
+
+  # A snapshot is drawn as declared, so what the browser stored arrives too late
+  # to matter: applying it would only redraw a finished page.
+  defp unless_snapshot(socket, hydrate) do
+    if Cinder.Snapshot.on?(), do: socket, else: hydrate.(socket)
   end
 
   # The hook pushes whatever the two stores held, even when that is nothing —
