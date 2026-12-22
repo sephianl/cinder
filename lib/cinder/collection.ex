@@ -1001,13 +1001,14 @@ defmodule Cinder.Collection do
   defp normalize_show_filters(other), do: other
 
   defp determine_initial_load(assigns) do
-    mode =
-      case Map.get(assigns, :initial_load) do
-        nil -> Application.get_env(:cinder, :default_initial_load, :async)
-        explicit -> explicit
-      end
+    if Cinder.Snapshot.on?(), do: :sync, else: normalize_initial_load(requested_initial_load(assigns))
+  end
 
-    normalize_initial_load(mode)
+  defp requested_initial_load(assigns) do
+    case Map.get(assigns, :initial_load) do
+      nil -> Application.get_env(:cinder, :default_initial_load, :async)
+      explicit -> explicit
+    end
   end
 
   defp normalize_initial_load(mode) when mode in [:sync, "sync"], do: :sync
